@@ -1,0 +1,585 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Button,
+  Card,
+  ErrorNote,
+  Field,
+  IconButton,
+  Select,
+  Spinner,
+  TextArea,
+  TextInput,
+  Toggle,
+} from '@/components/ui';
+import {
+  CheckIcon,
+  LinkIcon,
+  MicIcon,
+  PlusIcon,
+  SparkleIcon,
+  StopIcon,
+  TrashIcon,
+} from '@/components/icons';
+import { sendToBackground, toErrorMessage } from '@/lib/messaging';
+import {
+  PROVIDER_KEY_URLS,
+  PROVIDER_LABELS,
+  PROVIDER_MODELS,
+} from '@/lib/settings';
+import {
+  isSpeechSupported,
+  SpeechSession,
+  joinTranscript,
+} from '@/lib/speech-recognition';
+import { SPEECH_LANGUAGES } from '@/lib/languages';
+import type { ProviderId, ThemePreference, Tone } from '@/lib/types';
+import { cn, useResolvedTheme } from '@/lib/ui';
+import { useSettings } from '@/lib/use-settings';
+
+export default function App() {
+  const { settings, update } = useSettings();
+  const theme = useResolvedTheme(settings?.theme ?? 'system');
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.style.colorScheme = theme;
+  }, [theme]);
+
+  if (!settings) {
+    return (
+      <div className="grid min-h-screen place-items-center bg-slate-50 dark:bg-slate-900">
+        <Spinner className="text-brand-600 size-6" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
+      <div className="mx-auto max-w-3xl space-y-6 px-6 py-10">
+        <header className="flex items-center gap-3">
+          <div className="bg-brand-600 grid size-11 place-items-center rounded-2xl text-white shadow-lg shadow-brand-600/25">
+            <SparkleIcon className="size-6" />
+          </div>
+          <div>
+            <h1 className="text-xl font-semibold">AI Compose Assistant</h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Write, dictate and rephrase inside any input field on the web.
+            </p>
+          </div>
+        </header>
+
+        <ProviderCard settings={settings} update={update} />
+        <RewriteCard settings={settings} update={update} />
+        <VoiceCard settings={settings} update={update} />
+        <BehaviorCard settings={settings} update={update} />
+        <HistoryCard settings={settings} update={update} />
+
+        <footer className="pb-6 text-center text-xs text-slate-400 dark:text-slate-500">
+          Your API key and history stay on this computer. Nothing is sent anywhere except
+          directly to the AI provider you choose.
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+type SectionProps = ReturnType<typeof useSettings> & {
+  settings: NonNullable<ReturnType<typeof useSettings>['settings']>;
+};
+
+function ProviderCard({ settings, update }: SectionProps) {
+  const [revealed, setRevealed] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<string | null>(null);
+  const [testError, setTestError] = useState<string | null>(null);
+
+  const provider = settings.provider;
+  const config = settings.providers[provider];
+
+  const setProviderConfig = (patch: { apiKey?: string; model?: string }) =>
+    update({
+      providers: {
+        ...settings.providers,
+        [provider]: { ...config, ...patch },
+      },
+    });
+
+  const runTest = async () => {
+    setTesting(true);
+    setTestError(null);
+    setTestResult(null);
+    try {
+      const result = await sendToBackground({ type: 'provider:test' });
+      setTestResult(result.sample);
+    } catch (error) {
+      setTestError(toErrorMessage(error));
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <Card
+      title="AI provider"
+      description="Bring your own API key. Requests go straight from your browser to the provider."
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Provider">
+          <Select
+            value={provider}
+            onChange={(event) =>
+              update({ provider: event.target.value as ProviderId })
+            }
+          >
+            {(Object.keys(PROVIDER_LABELS) as ProviderId[]).map((id) => (
+              <option key={id} value={id}>
+                {PROVIDER_LABELS[id]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+
+        <Field
+          label="Model"
+          hint="Free text, so newer models work without updating the extension."
+        >
+          <TextInput
+            list="model-suggestions"
+            value={config.model}
+            placeholder="Model name"
+            onChange={(event) => setProviderConfig({ model: event.target.value })}
+          />
+          <datalist id="model-suggestions">
+            {PROVIDER_MODELS[provider].map((model) => (
+              <option key={model} value={model} />
+            ))}
+          </datalist>
+        </Field>
+      </div>
+
+      <Field
+        label={`${PROVIDER_LABELS[provider]} API key`}
+        hint={
+          <a
+            className="text-brand-600 dark:text-brand-400 inline-flex items-center gap-1 hover:underline"
+            href={PROVIDER_KEY_URLS[provider]}
+            target="_blank"
+            rel="noreferrer"
+          >
+            <LinkIcon className="size-3.5" />
+            Get a key from {PROVIDER_LABELS[provider]}
+          </a>
+        }
+      >
+        <div className="flex gap-2">
+          <TextInput
+            type={revealed ? 'text' : 'password'}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Paste your key"
+            value={config.apiKey}
+            onChange={(event) => setProviderConfig({ apiKey: event.target.value })}
+          />
+          <Button onClick={() => setRevealed((value) => !value)}>
+            {revealed ? 'Hide' : 'Show'}
+          </Button>
+        </div>
+      </Field>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="primary" onClick={runTest} disabled={testing || !config.apiKey}>
+          {testing ? <Spinner /> : <CheckIcon className="size-4" />}
+          Test connection
+        </Button>
+        {testResult && (
+          <p className="text-xs text-emerald-700 dark:text-emerald-400">
+            Working. Sample rewrite: “{testResult}”
+          </p>
+        )}
+      </div>
+      {testError && <ErrorNote onDismiss={() => setTestError(null)}>{testError}</ErrorNote>}
+    </Card>
+  );
+}
+
+function RewriteCard({ settings, update }: SectionProps) {
+  const updateTone = (id: string, patch: Partial<Tone>) =>
+    update({
+      tones: settings.tones.map((tone) =>
+        tone.id === id ? { ...tone, ...patch } : tone,
+      ),
+    });
+
+  const addTone = () =>
+    update({
+      tones: [
+        ...settings.tones,
+        {
+          id: `tone-${Date.now().toString(36)}`,
+          label: 'New tone',
+          instruction: 'Describe how the rewrite should sound.',
+        },
+      ],
+    });
+
+  const removeTone = (id: string) => {
+    const tones = settings.tones.filter((tone) => tone.id !== id);
+    if (!tones.length) return;
+    update({
+      tones,
+      defaultToneId:
+        settings.defaultToneId === id ? tones[0]!.id : settings.defaultToneId,
+    });
+  };
+
+  return (
+    <Card
+      title="Rewriting"
+      description="Tones show up as one-click buttons in the compose window."
+      actions={
+        <Button size="sm" onClick={addTone}>
+          <PlusIcon className="size-4" />
+          Add tone
+        </Button>
+      }
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Versions per rewrite">
+          <Select
+            value={String(settings.variantCount)}
+            onChange={(event) =>
+              update({ variantCount: Number(event.target.value) })
+            }
+          >
+            {[1, 2, 3, 4, 5].map((count) => (
+              <option key={count} value={count}>
+                {count}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Default tone">
+          <Select
+            value={settings.defaultToneId}
+            onChange={(event) => update({ defaultToneId: event.target.value })}
+          >
+            {settings.tones.map((tone) => (
+              <option key={tone.id} value={tone.id}>
+                {tone.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+
+      <ul className="space-y-2">
+        {settings.tones.map((tone) => (
+          <li
+            key={tone.id}
+            className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200 dark:bg-slate-900/40 dark:ring-slate-700"
+          >
+            <div className="flex items-center gap-2">
+              <TextInput
+                className="h-8 font-medium"
+                value={tone.label}
+                onChange={(event) => updateTone(tone.id, { label: event.target.value })}
+              />
+              <IconButton
+                label={`Delete ${tone.label}`}
+                disabled={settings.tones.length <= 1}
+                onClick={() => removeTone(tone.id)}
+              >
+                <TrashIcon className="size-4" />
+              </IconButton>
+            </div>
+            <TextArea
+              className="mt-2 text-xs"
+              rows={2}
+              value={tone.instruction}
+              onChange={(event) =>
+                updateTone(tone.id, { instruction: event.target.value })
+              }
+            />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+type MicState = 'unknown' | 'granted' | 'prompt' | 'denied';
+
+function VoiceCard({ settings, update }: SectionProps) {
+  const [micState, setMicState] = useState<MicState>('unknown');
+  const [error, setError] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const [transcript, setTranscript] = useState('');
+  const sessionRef = useRef<SpeechSession | null>(null);
+  const supported = useMemo(isSpeechSupported, []);
+
+  useEffect(() => {
+    let active = true;
+    void navigator.permissions
+      ?.query({ name: 'microphone' as PermissionName })
+      .then((status) => {
+        if (!active) return;
+        setMicState(status.state as MicState);
+        status.onchange = () => setMicState(status.state as MicState);
+      })
+      .catch(() => setMicState('unknown'));
+    return () => {
+      active = false;
+      sessionRef.current?.stop();
+    };
+  }, []);
+
+  const grant = async () => {
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // The grant is what matters; release the device straight away.
+      stream.getTracks().forEach((track) => track.stop());
+      setMicState('granted');
+    } catch {
+      setMicState('denied');
+      setError(
+        'Chrome blocked the microphone. Click the icon at the left of the address bar on this page and allow the microphone, then reload.',
+      );
+    }
+  };
+
+  const toggleTest = () => {
+    if (listening) {
+      sessionRef.current?.stop();
+      sessionRef.current = null;
+      return;
+    }
+    setError(null);
+    setTranscript('');
+    const session = new SpeechSession({
+      lang: settings.speechLang,
+      onTranscript: (final, interim) => setTranscript(joinTranscript(final, interim)),
+      onError: (message) => setError(message),
+      onStateChange: setListening,
+    });
+    sessionRef.current = session;
+    session.start();
+  };
+
+  return (
+    <Card
+      title="Voice input"
+      description="Dictation runs inside the extension, so you grant the microphone once instead of on every website."
+    >
+      {!supported && (
+        <ErrorNote>
+          This browser does not support the Web Speech API. Dictation needs Chrome or Edge.
+        </ErrorNote>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Dictation language">
+          <Select
+            value={settings.speechLang}
+            onChange={(event) => update({ speechLang: event.target.value })}
+          >
+            {SPEECH_LANGUAGES.map((language) => (
+              <option key={language.code} value={language.code}>
+                {language.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+
+        <Field label="Microphone access">
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                'inline-flex h-9 flex-1 items-center gap-2 rounded-lg px-3 text-sm ring-1',
+                micState === 'granted'
+                  ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900'
+                  : 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900',
+              )}
+            >
+              <MicIcon className="size-4" />
+              {micState === 'granted' ? 'Granted' : 'Not granted yet'}
+            </span>
+            {micState !== 'granted' && <Button onClick={grant}>Grant</Button>}
+          </div>
+        </Field>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button
+          variant={listening ? 'danger' : 'secondary'}
+          onClick={toggleTest}
+          disabled={!supported}
+          className={listening ? 'ac-recording' : undefined}
+        >
+          {listening ? <StopIcon className="size-4" /> : <MicIcon className="size-4" />}
+          {listening ? 'Stop test' : 'Test dictation'}
+        </Button>
+        {transcript && (
+          <p className="flex-1 text-sm text-slate-600 dark:text-slate-300">
+            “{transcript}”
+          </p>
+        )}
+      </div>
+
+      {error && <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>}
+    </Card>
+  );
+}
+
+function BehaviorCard({ settings, update }: SectionProps) {
+  const [site, setSite] = useState('');
+
+  const addSite = () => {
+    const value = site.trim().toLowerCase().replace(/^https?:\/\//, '').split('/')[0];
+    if (!value || settings.disabledSites.includes(value)) {
+      setSite('');
+      return;
+    }
+    void update({ disabledSites: [...settings.disabledSites, value] });
+    setSite('');
+  };
+
+  return (
+    <Card title="Behaviour" description="Where and how the in-page assistant appears.">
+      <div className="space-y-3">
+        <Toggle
+          checked={settings.enabled}
+          onChange={(value) => update({ enabled: value })}
+          label="Enable on web pages"
+          description="Turn off to hide the assistant everywhere without uninstalling."
+        />
+        <Toggle
+          checked={settings.showBubble}
+          onChange={(value) => update({ showBubble: value })}
+          label="Show the floating bubble"
+          description="With this off, open the compose window with the keyboard shortcut instead."
+        />
+      </div>
+
+      <Field
+        label="Theme"
+        hint="Applies to the compose window, popup and this page."
+      >
+        <Select
+          value={settings.theme}
+          onChange={(event) =>
+            update({ theme: event.target.value as ThemePreference })
+          }
+        >
+          <option value="system">Match system</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </Select>
+      </Field>
+
+      <Field
+        label="Disabled sites"
+        hint="Subdomains are covered too, so adding example.com also disables app.example.com."
+      >
+        <div className="flex gap-2">
+          <TextInput
+            value={site}
+            placeholder="example.com"
+            onChange={(event) => setSite(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                addSite();
+              }
+            }}
+          />
+          <Button onClick={addSite}>Add</Button>
+        </div>
+        {settings.disabledSites.length > 0 && (
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {settings.disabledSites.map((entry) => (
+              <li
+                key={entry}
+                className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-1 pr-1.5 pl-3 text-xs text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+              >
+                {entry}
+                <IconButton
+                  label={`Re-enable ${entry}`}
+                  className="size-5"
+                  onClick={() =>
+                    update({
+                      disabledSites: settings.disabledSites.filter((s) => s !== entry),
+                    })
+                  }
+                >
+                  <TrashIcon className="size-3" />
+                </IconButton>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Field>
+    </Card>
+  );
+}
+
+function HistoryCard({ settings, update }: SectionProps) {
+  const [status, setStatus] = useState<string | null>(null);
+
+  const exportHistory = async () => {
+    const entries = await sendToBackground({ type: 'history:list', limit: 5000 });
+    const blob = new Blob([JSON.stringify(entries, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ai-compose-history-${new Date().toISOString().slice(0, 10)}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    setStatus(`Exported ${entries.length} entries.`);
+  };
+
+  const clear = async () => {
+    if (!confirm('Delete all saved drafts and rewrites? This cannot be undone.')) return;
+    await sendToBackground({ type: 'history:clear' });
+    setStatus('History cleared.');
+  };
+
+  return (
+    <Card
+      title="History"
+      description="Past drafts stay on this computer so you can reuse them or feed them back in as context."
+    >
+      <Toggle
+        checked={settings.saveHistory}
+        onChange={(value) => update({ saveHistory: value })}
+        label="Save drafts and rewrites"
+      />
+
+      <Field label="Keep at most">
+        <Select
+          value={String(settings.historyLimit)}
+          onChange={(event) => update({ historyLimit: Number(event.target.value) })}
+        >
+          {[50, 100, 200, 500, 1000].map((limit) => (
+            <option key={limit} value={limit}>
+              {limit} entries
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={exportHistory}>Export as JSON</Button>
+        <Button variant="danger" onClick={clear}>
+          <TrashIcon className="size-4" />
+          Clear history
+        </Button>
+        {status && (
+          <p className="text-xs text-slate-500 dark:text-slate-400">{status}</p>
+        )}
+      </div>
+    </Card>
+  );
+}

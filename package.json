@@ -1,0 +1,34 @@
+{
+  "name": "ai-compose-assistant",
+  "description": "Grammarly-style AI compose assistant for any input field on the web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "dev:firefox": "wxt -b firefox",
+    "build": "wxt build",
+    "build:firefox": "wxt build -b firefox",
+    "zip": "wxt zip",
+    "zip:firefox": "wxt zip -b firefox",
+    "compile": "tsc --noEmit",
+    "smoke": "wxt build && node scripts/smoke-test.mjs",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "@floating-ui/dom": "^1.8.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/chrome": "^0.1.24",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.4",
+    "@wxt-dev/module-react": "^1.2.2",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.3",
+    "wxt": "^0.21.2"
+  },
+  "packageManager": "pnpm@11.2.2"
+}

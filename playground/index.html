@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Compose — field playground</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 720px;
+        padding: 40px 24px 160px;
+        line-height: 1.55;
+      }
+      h1 {
+        font-size: 22px;
+        margin-bottom: 4px;
+      }
+      p.lede {
+        margin-top: 0;
+        color: #64748b;
+      }
+      section {
+        border: 1px solid #cbd5e1;
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      h2 {
+        font-size: 14px;
+        margin: 0 0 10px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #475569;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      input,
+      textarea,
+      .editor {
+        width: 100%;
+        box-sizing: border-box;
+        font: inherit;
+        font-size: 14px;
+        padding: 8px 10px;
+        border: 1px solid #94a3b8;
+        border-radius: 8px;
+        background: transparent;
+        color: inherit;
+      }
+      textarea {
+        min-height: 90px;
+        resize: vertical;
+      }
+      .editor {
+        min-height: 90px;
+      }
+      .editor:empty::before {
+        content: attr(data-placeholder);
+        color: #94a3b8;
+      }
+      .row {
+        display: flex;
+        gap: 12px;
+      }
+      .row > div {
+        flex: 1;
+      }
+      .chatbar {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        /* Mirrors the near-max stacking real chat widgets use, so the extension UI
+           has to out-stack it the same way it must on LinkedIn or Gmail. */
+        z-index: 2147483000;
+        background: #0f172a;
+        padding: 12px 24px;
+        display: flex;
+        gap: 8px;
+        align-items: flex-end;
+      }
+      .chatbar .editor {
+        background: #1e293b;
+        color: #f8fafc;
+        border-color: #334155;
+        min-height: 40px;
+        max-height: 140px;
+        overflow-y: auto;
+      }
+      .chatbar button {
+        height: 40px;
+        padding: 0 18px;
+        border-radius: 8px;
+        border: 0;
+        background: #6366f1;
+        color: white;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      code {
+        background: #e2e8f0;
+        padding: 1px 5px;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+      @media (prefers-color-scheme: dark) {
+        code {
+          background: #1e293b;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>AI Compose field playground</h1>
+    <p class="lede">
+      Every field type the extension is expected to handle. Focus one, use the AI bubble
+      or press <code>Cmd+Shift+K</code>, and check that text lands correctly.
+    </p>
+
+    <section>
+      <h2>Plain textarea</h2>
+      <label for="ta">Message</label>
+      <textarea id="ta" placeholder="A rough draft goes here"></textarea>
+    </section>
+
+    <section>
+      <h2>Single-line inputs</h2>
+      <div class="row">
+        <div>
+          <label for="subject">Subject</label>
+          <input id="subject" type="text" placeholder="Subject line" />
+        </div>
+        <div>
+          <label for="email">Email (should still work)</label>
+          <input id="email" type="email" placeholder="you@example.com" />
+        </div>
+      </div>
+      <div class="row" style="margin-top: 12px">
+        <div>
+          <label for="pw">Password (must be skipped)</label>
+          <input id="pw" type="password" placeholder="No bubble here" />
+        </div>
+        <div>
+          <label for="ro">Read-only (must be skipped)</label>
+          <input id="ro" type="text" value="Not editable" readonly />
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Rich contenteditable</h2>
+      <label for="ce">Message body</label>
+      <div
+        id="ce"
+        class="editor"
+        contenteditable="true"
+        role="textbox"
+        aria-label="Message body"
+        data-placeholder="Behaves like Gmail or LinkedIn"
+      ></div>
+    </section>
+
+    <section>
+      <h2>React-style controlled input</h2>
+      <p style="font-size: 13px; color: #64748b; margin-top: 0">
+        Mirrors below only update if a real <code>input</code> event fires, which is what
+        React listens for.
+      </p>
+      <label for="controlled">Controlled field</label>
+      <input id="controlled" type="text" placeholder="Type or insert here" />
+      <p style="font-size: 13px">
+        Mirror: <strong id="mirror">(empty)</strong>
+      </p>
+    </section>
+
+    <section>
+      <h2>Enter-to-send composer</h2>
+      <p style="font-size: 13px; color: #64748b; margin-top: 0">
+        Pressing Enter submits, like Slack. Inserted multi-line text must not trigger a
+        send. Sent messages appear below.
+      </p>
+      <ul id="sent"></ul>
+    </section>
+
+    <div class="chatbar">
+      <div
+        id="chat"
+        class="editor"
+        contenteditable="true"
+        role="textbox"
+        aria-label="Write a message"
+        data-placeholder="Write a message…"
+      ></div>
+      <button id="send" type="button">Send</button>
+    </div>
+
+    <script>
+      const controlled = document.getElementById('controlled');
+      const mirror = document.getElementById('mirror');
+      controlled.addEventListener('input', () => {
+        mirror.textContent = controlled.value || '(empty)';
+      });
+
+      const chat = document.getElementById('chat');
+      const sent = document.getElementById('sent');
+      const send = () => {
+        const text = chat.innerText.trim();
+        if (!text) return;
+        const li = document.createElement('li');
+        li.style.whiteSpace = 'pre-line';
+        li.textContent = text;
+        sent.append(li);
+        chat.innerHTML = '';
+      };
+      document.getElementById('send').addEventListener('click', send);
+      chat.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+          send();
+        }
+      });
+    </script>
+  </body>
+</html>
