@@ -63,8 +63,8 @@ export default function App() {
 
   if (!settings) {
     return (
-      <div className="grid h-48 place-items-center bg-white dark:bg-slate-900">
-        <Spinner className="text-brand-600" />
+      <div className="grid h-48 place-items-center bg-canvas">
+        <Spinner className="text-ink-muted" />
       </div>
     );
   }
@@ -83,14 +83,14 @@ export default function App() {
   };
 
   return (
-    <div className="flex max-h-[560px] flex-col bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-      <header className="flex items-center gap-2 border-b border-slate-200 px-3 py-2.5 dark:border-slate-700">
-        <div className="bg-brand-600 grid size-7 place-items-center rounded-lg text-white">
+    <div className="flex max-h-[560px] flex-col bg-canvas text-ink">
+      <header className="flex items-center gap-2 border-b border-line px-3 py-2.5">
+        <div className="grid size-7 place-items-center rounded-lg bg-accent text-on-accent">
           <SparkleIcon className="size-4" />
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm leading-tight font-semibold">AI Compose</p>
-          <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-base leading-tight font-bold tracking-tight">AI Compose</p>
+          <p className="truncate text-xs text-ink-muted">
             {configured
               ? `${PROVIDER_LABELS[settings.provider]} · ${settings.providers[settings.provider].model}`
               : 'No API key yet'}
@@ -104,33 +104,36 @@ export default function App() {
         </IconButton>
       </header>
 
-      <div className="space-y-2.5 border-b border-slate-200 px-3 py-2.5 dark:border-slate-700">
-        {!configured && (
-          <ErrorNote>
-            Add an API key to start rewriting.{' '}
-            <button
-              type="button"
-              className="font-medium underline underline-offset-2"
-              onClick={() => void browser.runtime.openOptionsPage()}
-            >
-              Open settings
-            </button>
-          </ErrorNote>
-        )}
+      {/* Skipped entirely when empty, otherwise it renders as a bare bordered strip. */}
+      {(!configured || hostname) && (
+        <div className="space-y-2.5 border-b border-line px-3 py-2.5">
+          {!configured && (
+            <ErrorNote>
+              Add an API key to start rewriting.{' '}
+              <button
+                type="button"
+                className="font-medium underline underline-offset-2"
+                onClick={() => void browser.runtime.openOptionsPage()}
+              >
+                Open settings
+              </button>
+            </ErrorNote>
+          )}
 
-        {hostname && (
-          <Toggle
-            checked={siteEnabled && settings.enabled}
-            onChange={toggleSite}
-            label={`Enabled on ${hostname.replace(/^www\./, '')}`}
-            description={
-              settings.enabled
-                ? `Focus a field and press ${shortcut}`
-                : 'Turned off everywhere in settings'
-            }
-          />
-        )}
-      </div>
+          {hostname && (
+            <Toggle
+              checked={siteEnabled && settings.enabled}
+              onChange={toggleSite}
+              label={`Enabled on ${hostname.replace(/^www\./, '')}`}
+              description={
+                settings.enabled
+                  ? `Focus a field and press ${shortcut}`
+                  : 'Turned off everywhere in settings'
+              }
+            />
+          )}
+        </div>
+      )}
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
         <TextInput
@@ -143,12 +146,12 @@ export default function App() {
 
         {!entries && (
           <div className="grid place-items-center py-6">
-            <Spinner className="text-brand-600" />
+            <Spinner className="text-ink-muted" />
           </div>
         )}
 
         {entries?.length === 0 && (
-          <p className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+          <p className="py-6 text-center text-sm text-ink-muted">
             {query
               ? 'Nothing matches that search.'
               : 'Rewrites you generate on any page show up here.'}
@@ -176,7 +179,7 @@ export default function App() {
                   actions={
                     <Button size="sm" onClick={() => void copy(body, entry.id)}>
                       {copiedKey === entry.id ? (
-                        <CheckIcon className="size-3.5 text-emerald-600" />
+                        <CheckIcon className="size-3.5 text-positive" />
                       ) : (
                         <CopyIcon className="size-3.5" />
                       )}

@@ -5,15 +5,16 @@ import { AlertIcon } from './icons';
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md';
 
+/** 2px stroke at a 2px offset, in ink, per the design system's focus guidance. */
+export const FOCUS_RING =
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink';
+
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  primary:
-    'bg-brand-600 text-white hover:bg-brand-700 active:bg-brand-800 shadow-sm shadow-brand-600/25',
-  secondary:
-    'bg-white text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 active:bg-slate-100 dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-600 dark:hover:bg-slate-700',
-  ghost:
-    'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white',
-  danger:
-    'bg-red-600 text-white hover:bg-red-700 active:bg-red-800 shadow-sm shadow-red-600/25',
+  // Both accent tokens invert in dark mode, so one rule covers both themes.
+  primary: 'bg-accent text-on-accent hover:opacity-90 active:opacity-80',
+  secondary: 'bg-panel text-ink ring-1 ring-line-strong hover:bg-inset',
+  ghost: 'text-ink-muted hover:bg-inset hover:text-ink',
+  danger: 'bg-danger text-canvas hover:opacity-90 active:opacity-80',
 };
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
@@ -34,9 +35,9 @@ export function Button({
     <button
       type="button"
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-lg font-medium transition-colors',
-        'focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-1 focus-visible:outline-none dark:focus-visible:ring-offset-slate-900',
-        'disabled:pointer-events-none disabled:opacity-50',
+        'inline-flex shrink-0 items-center justify-center rounded-lg font-medium tracking-tight transition',
+        FOCUS_RING,
+        'disabled:pointer-events-none disabled:opacity-40',
         BUTTON_SIZES[size],
         BUTTON_VARIANTS[variant],
         className,
@@ -57,9 +58,9 @@ export function IconButton({
       title={label}
       aria-label={label}
       className={cn(
-        'inline-flex size-7 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors',
-        'hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white',
-        'focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:outline-none',
+        'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-muted transition',
+        'hover:bg-inset hover:text-ink',
+        FOCUS_RING,
         'disabled:pointer-events-none disabled:opacity-40',
         className,
       )}
@@ -69,7 +70,7 @@ export function IconButton({
 }
 
 const FIELD_BASE =
-  'w-full rounded-lg bg-white px-3 text-sm text-slate-900 ring-1 ring-slate-300 transition placeholder:text-slate-400 focus:ring-2 focus:ring-brand-500 focus:outline-none dark:bg-slate-800 dark:text-slate-100 dark:ring-slate-600 dark:placeholder:text-slate-500';
+  'w-full rounded-lg bg-panel px-3 text-sm tracking-tight text-ink ring-1 ring-line-strong transition placeholder:text-ink-faint focus:ring-2 focus:ring-ink focus:outline-none';
 
 export function TextInput({
   className,
@@ -117,27 +118,21 @@ export function Toggle({
         aria-label={label}
         onClick={() => onChange(!checked)}
         className={cn(
-          'mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors',
-          'focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 focus-visible:outline-none dark:focus-visible:ring-offset-slate-900',
-          checked ? 'bg-brand-600' : 'bg-slate-300 dark:bg-slate-600',
+          'mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition',
+          FOCUS_RING,
+          checked ? 'bg-accent' : 'bg-line-strong',
         )}
       >
         <span
           className={cn(
-            'size-4 rounded-full bg-white shadow transition-transform',
-            checked ? 'translate-x-4.5' : 'translate-x-0.5',
+            'size-4 rounded-full shadow-sm transition',
+            checked ? 'translate-x-4.5 bg-on-accent' : 'translate-x-0.5 bg-panel',
           )}
         />
       </button>
       <span className="select-none">
-        <span className="block text-sm font-medium text-slate-800 dark:text-slate-100">
-          {label}
-        </span>
-        {description && (
-          <span className="block text-xs text-slate-500 dark:text-slate-400">
-            {description}
-          </span>
-        )}
+        <span className="block text-sm font-medium tracking-tight text-ink">{label}</span>
+        {description && <span className="block text-xs text-ink-muted">{description}</span>}
       </span>
     </label>
   );
@@ -158,16 +153,12 @@ export function Field({
     <div className="space-y-1.5">
       <label
         htmlFor={htmlFor}
-        className="block text-sm font-medium text-slate-800 dark:text-slate-100"
+        className="block text-sm font-medium tracking-tight text-ink"
       >
         {label}
       </label>
       {children}
-      {hint && (
-        <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-          {hint}
-        </p>
-      )}
+      {hint && <p className="text-xs leading-relaxed text-ink-muted">{hint}</p>}
     </div>
   );
 }
@@ -184,16 +175,12 @@ export function Card({
   actions?: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl bg-white p-5 ring-1 ring-slate-200 dark:bg-slate-800/60 dark:ring-slate-700">
+    <section className="rounded-2xl bg-panel p-5 shadow-md ring-1 ring-line">
       <header className="mb-4 flex items-start justify-between gap-4">
         <div>
-          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-            {title}
-          </h2>
+          <h2 className="text-lg font-bold tracking-tight text-ink">{title}</h2>
           {description && (
-            <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-              {description}
-            </p>
+            <p className="mt-1 text-sm leading-relaxed text-ink-muted">{description}</p>
           )}
         </div>
         {actions}
@@ -211,14 +198,14 @@ export function ErrorNote({
   onDismiss?: () => void;
 }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-xs leading-relaxed whitespace-pre-line text-red-700 ring-1 ring-red-200 dark:bg-red-950/40 dark:text-red-300 dark:ring-red-900">
+    <div className="flex items-start gap-2 rounded-lg bg-danger-soft p-3 text-xs leading-relaxed whitespace-pre-line text-danger ring-1 ring-danger/25">
       <AlertIcon className="mt-px size-4 shrink-0" />
       <div className="flex-1">{children}</div>
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
-          className="shrink-0 font-medium underline underline-offset-2"
+          className={cn('shrink-0 font-medium underline underline-offset-2', FOCUS_RING)}
         >
           Dismiss
         </button>

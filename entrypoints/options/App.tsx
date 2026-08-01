@@ -47,22 +47,22 @@ export default function App() {
 
   if (!settings) {
     return (
-      <div className="grid min-h-screen place-items-center bg-slate-50 dark:bg-slate-900">
-        <Spinner className="text-brand-600 size-6" />
+      <div className="grid min-h-screen place-items-center bg-canvas">
+        <Spinner className="size-6 text-ink-muted" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100">
-      <div className="mx-auto max-w-3xl space-y-6 px-6 py-10">
-        <header className="flex items-center gap-3">
-          <div className="bg-brand-600 grid size-11 place-items-center rounded-2xl text-white shadow-lg shadow-brand-600/25">
+    <div className="min-h-screen bg-canvas text-ink">
+      <div className="mx-auto max-w-3xl space-y-6 px-6 py-14">
+        <header className="flex items-center gap-3 pb-2">
+          <div className="grid size-11 place-items-center rounded-2xl bg-accent text-on-accent">
             <SparkleIcon className="size-6" />
           </div>
           <div>
-            <h1 className="text-xl font-semibold">AI Compose Assistant</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <h1 className="text-2xl font-bold tracking-tight">AI Compose Assistant</h1>
+            <p className="mt-1 text-sm text-ink-muted">
               Write, dictate and rephrase inside any input field on the web.
             </p>
           </div>
@@ -74,7 +74,7 @@ export default function App() {
         <BehaviorCard settings={settings} update={update} />
         <HistoryCard settings={settings} update={update} />
 
-        <footer className="pb-6 text-center text-xs text-slate-400 dark:text-slate-500">
+        <footer className="pb-6 text-center text-xs text-ink-faint">
           Your API key and history stay on this computer. Nothing is sent anywhere except
           directly to the AI provider you choose.
         </footer>
@@ -161,7 +161,7 @@ function ProviderCard({ settings, update }: SectionProps) {
         label={`${PROVIDER_LABELS[provider]} API key`}
         hint={
           <a
-            className="text-brand-600 dark:text-brand-400 inline-flex items-center gap-1 hover:underline"
+            className="inline-flex items-center gap-1 text-ink underline decoration-line-strong underline-offset-2 transition hover:decoration-ink"
             href={PROVIDER_KEY_URLS[provider]}
             target="_blank"
             rel="noreferrer"
@@ -192,9 +192,7 @@ function ProviderCard({ settings, update }: SectionProps) {
           Test connection
         </Button>
         {testResult && (
-          <p className="text-xs text-emerald-700 dark:text-emerald-400">
-            Working. Sample rewrite: “{testResult}”
-          </p>
+          <p className="text-xs text-positive">Working. Sample rewrite: “{testResult}”</p>
         )}
       </div>
       {testError && <ErrorNote onDismiss={() => setTestError(null)}>{testError}</ErrorNote>}
@@ -276,7 +274,7 @@ function RewriteCard({ settings, update }: SectionProps) {
         {settings.tones.map((tone) => (
           <li
             key={tone.id}
-            className="rounded-xl bg-slate-50 p-3 ring-1 ring-slate-200 dark:bg-slate-900/40 dark:ring-slate-700"
+            className="rounded-xl bg-inset p-3 ring-1 ring-line"
           >
             <div className="flex items-center gap-2">
               <TextInput
@@ -397,8 +395,8 @@ function VoiceCard({ settings, update }: SectionProps) {
               className={cn(
                 'inline-flex h-9 flex-1 items-center gap-2 rounded-lg px-3 text-sm ring-1',
                 micState === 'granted'
-                  ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900'
-                  : 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900',
+                  ? 'bg-positive-soft text-positive ring-positive/25'
+                  : 'bg-inset text-ink-muted ring-line',
               )}
             >
               <MicIcon className="size-4" />
@@ -419,11 +417,7 @@ function VoiceCard({ settings, update }: SectionProps) {
           {listening ? <StopIcon className="size-4" /> : <MicIcon className="size-4" />}
           {listening ? 'Stop test' : 'Test dictation'}
         </Button>
-        {transcript && (
-          <p className="flex-1 text-sm text-slate-600 dark:text-slate-300">
-            “{transcript}”
-          </p>
-        )}
+        {transcript && <p className="flex-1 text-sm text-ink-muted">“{transcript}”</p>}
       </div>
 
       {error && <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>}
@@ -500,7 +494,7 @@ function BehaviorCard({ settings, update }: SectionProps) {
             {settings.disabledSites.map((entry) => (
               <li
                 key={entry}
-                className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 py-1 pr-1.5 pl-3 text-xs text-slate-700 dark:bg-slate-700 dark:text-slate-200"
+                className="inline-flex items-center gap-1.5 rounded-full bg-inset py-1 pr-1.5 pl-3 text-xs text-ink ring-1 ring-line"
               >
                 {entry}
                 <IconButton
@@ -576,9 +570,7 @@ function HistoryCard({ settings, update }: SectionProps) {
           <TrashIcon className="size-4" />
           Clear history
         </Button>
-        {status && (
-          <p className="text-xs text-slate-500 dark:text-slate-400">{status}</p>
-        )}
+        {status && <p className="text-xs text-ink-muted">{status}</p>}
       </div>
     </Card>
   );

@@ -56,12 +56,12 @@ export function HistoryPanel({
 
       {!entries && (
         <div className="grid flex-1 place-items-center py-8">
-          <Spinner className="text-brand-600" />
+          <Spinner className="text-ink-muted" />
         </div>
       )}
 
       {entries?.length === 0 && (
-        <p className="px-1 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+        <p className="px-1 py-8 text-center text-sm text-ink-muted">
           {query
             ? 'Nothing matches that search.'
             : 'Nothing here yet. Rewrites you generate get saved automatically.'}

@@ -4,19 +4,117 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  /*
+   * Anthropic design system. The palette is deliberately two-tone: everything is either
+   * ink (#141413) or canvas (#faf9f5). Colour is reserved for states that must not be
+   * missed, which is why danger and positive are the only hues in the system.
+   */
+  --color-canvas: #faf9f5;
+  --color-panel: #ffffff;
+  --color-inset: #f0eee7;
+  --color-ink: #141413;
+  --color-ink-muted: #57554f;
+  --color-ink-faint: #6e6c65;
+  --color-line: rgb(20 20 19 / 0.12);
+  --color-line-strong: rgb(20 20 19 / 0.28);
+  --color-accent: #141413;
+  --color-on-accent: #faf9f5;
+  --color-danger: #a13d2d;
+  --color-danger-soft: #f6e9e5;
+  --color-positive: #3d6b4f;
+  --color-positive-soft: #e7eee8;
+
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue',
+    'Anthropic Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
     Arial, sans-serif;
-  --color-brand-50: oklch(0.97 0.014 285);
-  --color-brand-100: oklch(0.94 0.03 285);
-  --color-brand-200: oklch(0.89 0.055 285);
-  --color-brand-300: oklch(0.81 0.09 285);
-  --color-brand-400: oklch(0.71 0.14 285);
-  --color-brand-500: oklch(0.62 0.19 285);
-  --color-brand-600: oklch(0.55 0.21 285);
-  --color-brand-700: oklch(0.48 0.19 285);
-  --color-brand-800: oklch(0.4 0.15 285);
-  --color-brand-900: oklch(0.33 0.11 285);
+  --font-mono: 'Anthropic Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /*
+   * Sizes, spacing and radii are px rather than rem on purpose. These styles render inside
+   * a shadow root on somebody else's page, and rem would resolve against that page's root
+   * font size — a site with `html { font-size: 10px }` would shrink the whole UI.
+   */
+  --text-xs: 11px;
+  --text-xs--line-height: 1.45;
+  --text-sm: 12px;
+  --text-sm--line-height: 1.4;
+  --text-base: 14px;
+  --text-base--line-height: 1.4;
+  --text-lg: 16px;
+  --text-lg--line-height: 1.25;
+  --text-xl: 20px;
+  --text-xl--line-height: 1.15;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 1.1;
+
+  --tracking-tight: -0.02em;
+
+  /* 4px base with half steps reproduces the 2/4/8/12/16 rungs of the spec's scale. */
+  --spacing: 4px;
+
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 24px;
+
+  /* Whisper-soft layering: depth comes from hairline borders, not heavy shadows. */
+  --shadow-sm: rgb(0 0 0 / 0.01) 0 1px 1px 0, rgb(0 0 0 / 0.02) 0 2px 2px 0;
+  --shadow-md:
+    rgb(0 0 0 / 0.01) 0 2px 2px 0, rgb(0 0 0 / 0.02) 0 4px 4px 0,
+    rgb(0 0 0 / 0.04) 0 16px 24px 0;
+  --shadow-lg:
+    rgb(0 0 0 / 0.01) 0 2px 2px 0, rgb(0 0 0 / 0.02) 0 4px 4px 0,
+    rgb(0 0 0 / 0.04) 0 16px 24px 0;
+  /*
+   * The floating layer gets more than the spec's card shadow. It has to separate itself
+   * from an unknown host page rather than from a known cream background.
+   */
+  --shadow-xl:
+    rgb(0 0 0 / 0.02) 0 2px 2px 0, rgb(0 0 0 / 0.04) 0 4px 8px 0,
+    rgb(0 0 0 / 0.08) 0 16px 32px 0, rgb(0 0 0 / 0.06) 0 32px 64px 0;
+
+  --default-transition-duration: 200ms;
+  --default-transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-brand: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Dark is a straight inversion of the palette, so the tokens simply swap underneath. */
+.dark {
+  --color-canvas: #141413;
+  --color-panel: #1c1b19;
+  --color-inset: #26241f;
+  --color-ink: #faf9f5;
+  --color-ink-muted: #a8a59c;
+  --color-ink-faint: #8a8780;
+  --color-line: rgb(250 249 245 / 0.14);
+  --color-line-strong: rgb(250 249 245 / 0.26);
+  --color-accent: #faf9f5;
+  --color-on-accent: #141413;
+  --color-danger: #e8907c;
+  --color-danger-soft: #33211c;
+  --color-positive: #8fc0a0;
+  --color-positive-soft: #1e2a22;
+}
+
+/*
+ * Extension pages (options, popup). These selectors match nothing inside the content
+ * script's shadow root, so the same stylesheet serves both. Note the root font size is
+ * deliberately left alone — rem still drives container widths like `max-w-3xl`.
+ */
+@layer base {
+  html {
+    background-color: var(--color-canvas);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: 12px;
+    line-height: 1.4;
+    letter-spacing: -0.02em;
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
 /*
@@ -40,11 +138,11 @@
 /* Neutralises typography the host page would otherwise leak into the shadow root. */
 .ac-root {
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 12px;
   font-weight: 400;
   font-style: normal;
-  line-height: 1.5;
-  letter-spacing: normal;
+  line-height: 1.4;
+  letter-spacing: -0.02em;
   word-spacing: normal;
   text-align: left;
   text-transform: none;
@@ -73,7 +171,7 @@
 
 @keyframes ac-pulse-ring {
   0% {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-red-500) 55%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-danger) 55%, transparent);
   }
   70% {
     box-shadow: 0 0 0 10px transparent;
@@ -84,9 +182,27 @@
 }
 
 .ac-pop-in {
-  animation: ac-pop-in 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  animation: ac-pop-in 200ms var(--ease-brand);
 }
 
 .ac-recording {
   animation: ac-pulse-ring 1.6s ease-out infinite;
+}
+
+/* Honour the OS setting: transitions collapse to near-instant instead of disappearing,
+   so state changes are still perceivable without any travel. */
+@media (prefers-reduced-motion: reduce) {
+  .ac-pop-in,
+  .ac-recording {
+    animation: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition-duration: 1ms !important;
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -24,16 +24,16 @@ export function HistoryItem({
       className={
         'group rounded-xl p-2.5 ring-1 transition ' +
         (selected
-          ? 'bg-brand-50 ring-brand-300 dark:bg-brand-900/30 dark:ring-brand-700'
-          : 'bg-white ring-slate-200 hover:ring-slate-300 dark:bg-slate-800/60 dark:ring-slate-700 dark:hover:ring-slate-600')
+          ? 'bg-inset ring-line-strong'
+          : 'bg-panel shadow-sm ring-line hover:ring-line-strong')
       }
     >
-      <div className="mb-1 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+      <div className="mb-1 flex items-center gap-2 text-xs text-ink-muted">
         <span className="truncate font-medium">{entry.hostname ?? 'Unknown site'}</span>
         <span aria-hidden="true">·</span>
         <span className="shrink-0">{relativeTime(entry.createdAt)}</span>
         {entry.applied && (
-          <span className="shrink-0 rounded-full bg-emerald-100 px-1.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+          <span className="shrink-0 rounded-full bg-positive-soft px-1.5 text-xs font-medium text-positive">
             sent
           </span>
         )}
@@ -55,7 +55,7 @@ export function HistoryItem({
         </span>
       </div>
 
-      <p className="line-clamp-3 text-xs leading-relaxed whitespace-pre-line text-slate-700 dark:text-slate-200">
+      <p className="line-clamp-3 text-sm leading-relaxed whitespace-pre-line text-ink">
         {body}
       </p>
 

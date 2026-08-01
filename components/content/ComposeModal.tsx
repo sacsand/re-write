@@ -8,7 +8,7 @@ import {
   SparkleIcon,
   StopIcon,
 } from '@/components/icons';
-import { Button, ErrorNote, IconButton, Spinner, TextArea } from '@/components/ui';
+import { Button, ErrorNote, FOCUS_RING, IconButton, Spinner, TextArea } from '@/components/ui';
 import { useAnchor } from '@/lib/anchor';
 import { sendToBackground, toErrorMessage } from '@/lib/messaging';
 import { MicBridge } from '@/lib/speech';
@@ -165,8 +165,7 @@ export function ComposeModal({
       }}
       className={cn(
         'ac-pop-in pointer-events-auto fixed flex flex-col overflow-hidden rounded-2xl',
-        'bg-slate-50 text-slate-900 shadow-2xl shadow-black/25 ring-1 ring-black/10',
-        'dark:bg-slate-900 dark:text-slate-100 dark:ring-white/10',
+        'bg-canvas text-ink shadow-xl ring-1 ring-line-strong',
         !ready && 'invisible',
       )}
       style={{
@@ -176,11 +175,11 @@ export function ComposeModal({
         maxHeight: maxHeight ?? undefined,
       }}
     >
-      <header className="flex items-center gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-700">
-        <SparkleIcon className="text-brand-600 dark:text-brand-400 size-4" />
+      <header className="flex items-center gap-2 border-b border-line px-3 py-2">
+        <SparkleIcon className="size-4 text-ink" />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] leading-tight font-semibold">AI Compose</p>
-          <p className="truncate text-[11px] leading-tight text-slate-500 dark:text-slate-400">
+          <p className="text-base leading-tight font-bold tracking-tight">AI Compose</p>
+          <p className="truncate text-xs leading-tight text-ink-muted">
             {fieldDescription || location.hostname}
           </p>
         </div>
@@ -188,9 +187,7 @@ export function ComposeModal({
           label={view === 'history' ? 'Back to writing' : 'History'}
           onClick={() => setView(view === 'history' ? 'compose' : 'history')}
           className={
-            view === 'history'
-              ? 'bg-brand-100 text-brand-700 dark:bg-brand-900/50 dark:text-brand-300'
-              : undefined
+            view === 'history' ? 'bg-accent text-on-accent hover:bg-accent' : undefined
           }
         >
           <HistoryIcon className="size-4" />
@@ -232,13 +229,11 @@ export function ComposeModal({
                   void generate();
                 }
               }}
-              className={cn('pb-9 text-[13px]', listening && 'ring-red-400 dark:ring-red-500')}
+              className={cn('pb-9 text-base', listening && 'ring-2 ring-danger')}
             />
             <div className="absolute right-2 bottom-2 flex items-center gap-1.5">
               {listening && (
-                <span className="text-[11px] font-medium text-red-600 dark:text-red-400">
-                  Listening…
-                </span>
+                <span className="text-xs font-medium text-danger">Listening…</span>
               )}
               <button
                 type="button"
@@ -247,9 +242,10 @@ export function ComposeModal({
                 title={listening ? 'Stop dictating' : 'Dictate'}
                 className={cn(
                   'grid size-7 place-items-center rounded-full transition',
+                  FOCUS_RING,
                   listening
-                    ? 'ac-recording bg-red-600 text-white hover:bg-red-700'
-                    : 'bg-slate-200 text-slate-600 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600',
+                    ? 'ac-recording bg-danger text-canvas hover:opacity-90'
+                    : 'bg-inset text-ink-muted ring-1 ring-line hover:text-ink',
                 )}
               >
                 {listening ? (
@@ -269,10 +265,11 @@ export function ComposeModal({
                 onClick={() => setToneId(item.id)}
                 title={item.instruction}
                 className={cn(
-                  'rounded-full px-2.5 py-1 text-[11px] font-medium transition',
+                  'rounded-full px-2.5 py-1 text-xs font-medium tracking-tight transition',
+                  FOCUS_RING,
                   item.id === toneId
-                    ? 'bg-brand-600 text-white'
-                    : 'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:hover:bg-slate-600',
+                    ? 'bg-accent text-on-accent'
+                    : 'text-ink-muted ring-1 ring-line hover:bg-inset hover:text-ink',
                 )}
               >
                 {item.label}
@@ -293,7 +290,10 @@ export function ComposeModal({
             <button
               type="button"
               onClick={() => setShowInstruction(true)}
-              className="text-brand-600 dark:text-brand-400 text-[11px] font-medium hover:underline"
+              className={cn(
+                'text-xs font-medium text-ink underline decoration-line-strong underline-offset-2 transition hover:decoration-ink',
+                FOCUS_RING,
+              )}
             >
               + Add a specific instruction
             </button>
@@ -301,16 +301,17 @@ export function ComposeModal({
 
           {context.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                Context:
-              </span>
+              <span className="text-xs text-ink-muted">Context:</span>
               {context.map((entry) => (
                 <button
                   key={entry.id}
                   type="button"
                   onClick={() => toggleContext(entry)}
                   title="Remove from context"
-                  className="bg-brand-100 text-brand-800 dark:bg-brand-900/50 dark:text-brand-200 inline-flex max-w-40 items-center gap-1 rounded-full px-2 py-0.5 text-[11px]"
+                  className={cn(
+                    'inline-flex max-w-40 items-center gap-1 rounded-full bg-inset px-2 py-0.5 text-xs text-ink ring-1 ring-line',
+                    FOCUS_RING,
+                  )}
                 >
                   <span className="truncate">
                     {(entry.applied || entry.original).slice(0, 40)}
@@ -338,7 +339,7 @@ export function ComposeModal({
             )}
           </div>
 
-          <p className="text-center text-[10px] text-slate-400 dark:text-slate-500">
+          <p className="text-center text-xs text-ink-faint">
             {tone?.label} · {settings.variantCount} version
             {settings.variantCount === 1 ? '' : 's'} · {MOD_KEY}+Enter to run
           </p>

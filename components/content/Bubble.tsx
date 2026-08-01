@@ -41,9 +41,11 @@ export function Bubble({
       title={`Write with AI (${OPEN_SHORTCUT})`}
       aria-label="Write with AI"
       className={cn(
-        'ac-pop-in fixed flex items-center gap-1 rounded-full py-1 pr-2.5 pl-2 text-xs font-medium',
-        'bg-brand-600 text-white shadow-lg shadow-black/20 ring-1 ring-black/5',
-        'pointer-events-auto transition hover:bg-brand-700 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none',
+        'ac-pop-in fixed flex h-6 items-center gap-1 rounded-full pr-2.5 pl-2 text-xs font-medium tracking-tight',
+        'bg-accent text-on-accent shadow-md ring-1 ring-line-strong',
+        'pointer-events-auto transition hover:opacity-90',
+        // A white halo keeps the ink-on-ink focus stroke legible over dark pages.
+        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-accent',
         (!ready || !visible) && 'pointer-events-none opacity-0',
       )}
       style={{ left: x, top: y }}
