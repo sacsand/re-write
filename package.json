@@ -30,5 +30,5 @@
     "typescript": "^5.9.3",
     "wxt": "^0.21.2"
   },
-  "packageManager": "pnpm@11.2.2"
+  "packageManager": "pnpm@11.18.0"
 }
