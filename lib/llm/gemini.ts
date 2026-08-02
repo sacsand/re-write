@@ -13,6 +13,7 @@ export const geminiAdapter: ProviderAdapter = async ({
   model,
   system,
   user,
+  json = true,
   signal,
 }) => {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -31,7 +32,7 @@ export const geminiAdapter: ProviderAdapter = async ({
       contents: [{ role: 'user', parts: [{ text: user }] }],
       generationConfig: {
         temperature: 0.8,
-        responseMimeType: 'application/json',
+        responseMimeType: json ? 'application/json' : 'text/plain',
       },
     }),
   });

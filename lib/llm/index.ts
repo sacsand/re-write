@@ -1,5 +1,13 @@
 import { activeProviderConfig, PROVIDER_LABELS } from '../settings';
-import type { GenerateRequest, HistoryEntry, Settings, Variant } from '../types';
+import type {
+  ChatMessage,
+  ChatSession,
+  ContextProfile,
+  GenerateRequest,
+  HistoryEntry,
+  Settings,
+  Variant,
+} from '../types';
 import { anthropicAdapter } from './anthropic';
 import { deepseekAdapter } from './deepseek';
 import { geminiAdapter } from './gemini';
@@ -84,6 +92,8 @@ export async function generateVariants(
   settings: Settings,
   request: GenerateRequest,
   contextEntries: HistoryEntry[],
+  contextSessions: ChatSession[] = [],
+  contextProfiles: ContextProfile[] = [],
   signal?: AbortSignal,
 ): Promise<Variant[]> {
   const config = activeProviderConfig(settings);
@@ -102,6 +112,8 @@ export async function generateVariants(
     tone,
     variantCount: settings.variantCount,
     contextEntries,
+    contextSessions,
+    contextProfiles,
   });
 
   const raw = await ADAPTERS[settings.provider]({
@@ -134,6 +146,76 @@ export async function testProvider(
 
   const [first] = parseVariants(raw, 1);
   return { model: config.model.trim(), sample: first!.text };
+}
+
+const CHAT_SYSTEM_PROMPT = `You are a helpful assistant inside a browser extension. The user is chatting with you to think through something, get advice, or gather facts they may later turn into a message or post.
+
+- Be concise and practical.
+- Ask clarifying questions if the request is ambiguous.
+- Do not assume you can browse the live web; use only the conversation context and your training data.
+- Reply in the same language the user wrote in.`;
+
+const SUMMARY_SYSTEM_PROMPT = `You are an indexing assistant. Summarize the following chat conversation in one or two sentences. Capture only the key facts, decisions, and topics so someone can later pick this session as context for writing a message. Be concise.`;
+
+function formatTranscript(messages: ChatMessage[], newMessage?: string): string {
+  const lines = messages.map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.text}`);
+  if (newMessage) lines.push(`User: ${newMessage}`);
+  return lines.join('\n\n');
+}
+
+export async function chatReply(
+  settings: Settings,
+  session: ChatSession | null,
+  message: string,
+  signal?: AbortSignal,
+): Promise<{ reply: string }> {
+  const config = activeProviderConfig(settings);
+  if (!config.apiKey.trim()) {
+    throw new ProviderError(
+      `No ${PROVIDER_LABELS[settings.provider]} API key saved yet. Add one in the extension options.`,
+    );
+  }
+  if (!message.trim()) {
+    throw new ProviderError('Type a message first.');
+  }
+
+  const context = session ? formatTranscript(session.messages) : 'No previous conversation.';
+  const user = `${context}\n\n---\n\nReply to the user\'s next message. Keep it concise and helpful.\n\nUser: ${message.trim()}`;
+
+  const raw = await ADAPTERS[settings.provider]({
+    apiKey: config.apiKey.trim(),
+    model: config.model.trim(),
+    system: CHAT_SYSTEM_PROMPT,
+    user,
+    json: false,
+    signal,
+  });
+
+  return { reply: raw.trim() };
+}
+
+export async function summarizeChat(
+  settings: Settings,
+  messages: ChatMessage[],
+  signal?: AbortSignal,
+): Promise<string> {
+  const config = activeProviderConfig(settings);
+  if (!config.apiKey.trim() || messages.length === 0) return '';
+
+  try {
+    const raw = await ADAPTERS[settings.provider]({
+      apiKey: config.apiKey.trim(),
+      model: config.model.trim(),
+      system: SUMMARY_SYSTEM_PROMPT,
+      user: formatTranscript(messages),
+      json: false,
+      signal,
+    });
+    return raw.trim();
+  } catch {
+    // Summaries are nice-to-have; do not fail the whole chat if summarization errors.
+    return '';
+  }
 }
 
 export { ProviderError } from './http';

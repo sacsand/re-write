@@ -152,3 +152,12 @@ export function LinkIcon(props: IconProps) {
     </Icon>
   );
 }
+
+export function ChatBubbleIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M19.5 11.5a7.5 7.5 0 1 0-15 0 7.5 7.5 0 0 0 15 0Z" />
+      <path d="M16.5 16.5 19.5 19.5v-3" />
+    </Icon>
+  );
+}

@@ -9,7 +9,7 @@ import {
   removeEntry,
   setPinned,
 } from '@/lib/history';
-import { generateVariants, testProvider } from '@/lib/llm';
+import { generateVariants, testProvider, chatReply, summarizeChat } from '@/lib/llm';
 import type {
   BackgroundRequest,
   BackgroundResponse,
@@ -17,6 +17,24 @@ import type {
 } from '@/lib/messaging';
 import { toErrorMessage } from '@/lib/messaging';
 import { getSettings, saveSettings } from '@/lib/settings';
+import {
+  addProfile,
+  clearProfiles,
+  getProfiles,
+  listProfiles,
+  removeProfile,
+  updateProfile,
+} from '@/lib/context-profiles';
+import {
+  addSession,
+  buildSessionTitle,
+  clearSessions,
+  getSessions,
+  listSessions,
+  markPinned,
+  removeSession,
+  updateSession,
+} from '@/lib/sessions';
 import type { GenerateResult } from '@/lib/types';
 
 async function handle(request: BackgroundRequest): Promise<unknown> {
@@ -30,10 +48,14 @@ async function handle(request: BackgroundRequest): Promise<unknown> {
     case 'generate': {
       const settings = await getSettings();
       const contextEntries = await getEntries(request.payload.contextEntryIds ?? []);
+      const contextSessions = await getSessions(request.payload.contextSessionIds ?? []);
+      const contextProfiles = await getProfiles(request.payload.contextProfileIds ?? []);
       const variants = await generateVariants(
         settings,
         request.payload,
         contextEntries,
+        contextSessions,
+        contextProfiles,
       );
 
       const result: GenerateResult = {
@@ -87,6 +109,76 @@ async function handle(request: BackgroundRequest): Promise<unknown> {
 
     case 'history:clear':
       return clearHistory();
+
+    case 'sessions:list':
+      return listSessions(request.query, request.limit);
+
+    case 'sessions:get':
+      return getSessions(request.ids);
+
+    case 'sessions:chat': {
+      const settings = await getSettings();
+      const existing = request.payload.sessionId
+        ? (await getSessions([request.payload.sessionId]))[0] ?? null
+        : null;
+      const { reply } = await chatReply(settings, existing, request.payload.message);
+
+      if (!settings.saveSessions) {
+        return { sessionId: existing?.id ?? 'unsaved', reply, summary: '' };
+      }
+
+      const now = Date.now();
+      const userMessage = { role: 'user' as const, text: request.payload.message, createdAt: now };
+      const assistantMessage = { role: 'assistant' as const, text: reply, createdAt: now };
+
+      let session = existing;
+      if (!session) {
+        const summary = await summarizeChat(settings, [userMessage, assistantMessage]);
+        session = await addSession({
+          title: buildSessionTitle(request.payload.message),
+          summary,
+          messages: [userMessage, assistantMessage],
+        });
+      } else {
+        const messages = [...session.messages, userMessage, assistantMessage];
+        const summary = await summarizeChat(settings, messages);
+        await updateSession(session.id, {
+          title: session.title || buildSessionTitle(request.payload.message),
+          summary,
+          messages,
+        });
+        session = (await getSessions([session.id]))[0] ?? session;
+      }
+
+      return { sessionId: session.id, reply, summary: session.summary };
+    }
+
+    case 'sessions:pin':
+      return markPinned(request.id, request.pinned);
+
+    case 'sessions:delete':
+      return removeSession(request.id);
+
+    case 'sessions:clear':
+      return clearSessions();
+
+    case 'context-profiles:list':
+      return listProfiles();
+
+    case 'context-profiles:get':
+      return getProfiles(request.ids);
+
+    case 'context-profiles:add':
+      return addProfile(request.profile);
+
+    case 'context-profiles:update':
+      return updateProfile(request.id, request.patch);
+
+    case 'context-profiles:delete':
+      return removeProfile(request.id);
+
+    case 'context-profiles:clear':
+      return clearProfiles();
 
     case 'options:open':
       return browser.runtime.openOptionsPage();
