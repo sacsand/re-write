@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChatBubbleIcon,
   CloseIcon,
   HistoryIcon,
   MicIcon,
@@ -14,9 +15,12 @@ import { sendToBackground, toErrorMessage } from '@/lib/messaging';
 import { MicBridge } from '@/lib/speech';
 import { joinTranscript } from '@/lib/speech-recognition';
 import type { InsertMode } from '@/lib/target';
-import type { HistoryEntry, Settings, Variant } from '@/lib/types';
+import type { ChatSession, ContextProfile, HistoryEntry, Settings, Variant } from '@/lib/types';
 import { cn, MOD_KEY, useCopyToClipboard } from '@/lib/ui';
+import { ChatView } from './ChatView';
 import { HistoryPanel } from './HistoryPanel';
+import { ProfilePicker } from './ProfilePicker';
+import { SessionsPanel } from './SessionsPanel';
 import { VariantCard } from './VariantCard';
 
 const MODAL_WIDTH = 460;
@@ -48,11 +52,14 @@ export function ComposeModal({
   const [instruction, setInstruction] = useState('');
   const [showInstruction, setShowInstruction] = useState(false);
   const [context, setContext] = useState<HistoryEntry[]>([]);
+  const [sessionContext, setSessionContext] = useState<ChatSession[]>([]);
+  const [profileContext, setProfileContext] = useState<ContextProfile[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [historyId, setHistoryId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [view, setView] = useState<'compose' | 'history'>('compose');
+  const [view, setView] = useState<'compose' | 'history' | 'sessions' | 'chat'>('compose');
+  const [chatSession, setChatSession] = useState<ChatSession | undefined>(undefined);
   const [listening, setListening] = useState(false);
 
   const draftRef = useRef(draft);
@@ -116,6 +123,8 @@ export function ComposeModal({
           toneId,
           customInstruction: instruction.trim() || undefined,
           contextEntryIds: context.map((entry) => entry.id),
+          contextSessionIds: sessionContext.map((session) => session.id),
+          contextProfileIds: profileContext.map((profile) => profile.id),
           fieldDescription,
           pageTitle: document.title,
           url: location.href,
@@ -152,6 +161,31 @@ export function ComposeModal({
         : [...prev, entry],
     );
 
+  const toggleSessionContext = (session: ChatSession) =>
+    setSessionContext((prev) =>
+      prev.some((item) => item.id === session.id)
+        ? prev.filter((item) => item.id !== session.id)
+        : [...prev, session],
+    );
+
+  const toggleProfileContext = (profile: ContextProfile) =>
+    setProfileContext((prev) =>
+      prev.some((item) => item.id === profile.id)
+        ? prev.filter((item) => item.id !== profile.id)
+        : [...prev, profile],
+    );
+
+  if (view === 'chat') {
+    return (
+      <ChatView
+        settings={settings}
+        anchorEl={anchorEl}
+        initialSession={chatSession}
+        onClose={() => setView('sessions')}
+      />
+    );
+  }
+
   return (
     <div
       ref={setFloating}
@@ -165,7 +199,7 @@ export function ComposeModal({
       }}
       className={cn(
         'ac-pop-in pointer-events-auto fixed flex flex-col overflow-hidden rounded-2xl',
-        'bg-canvas text-ink shadow-xl ring-1 ring-line-strong',
+        'bg-canvas/95 text-ink shadow-xl ring-1 ring-line-strong',
         !ready && 'invisible',
       )}
       style={{
@@ -193,6 +227,15 @@ export function ComposeModal({
           <HistoryIcon className="size-4" />
         </IconButton>
         <IconButton
+          label={view === 'sessions' ? 'Back to writing' : 'Chat sessions'}
+          onClick={() => setView(view === 'sessions' ? 'compose' : 'sessions')}
+          className={
+            view === 'sessions' ? 'bg-accent text-on-accent hover:bg-accent' : undefined
+          }
+        >
+          <ChatBubbleIcon className="size-4" />
+        </IconButton>
+        <IconButton
           label="Settings"
           onClick={() => void sendToBackground({ type: 'options:open' })}
         >
@@ -213,6 +256,15 @@ export function ComposeModal({
             textAreaRef.current?.focus();
           }}
           onInsert={(text) => apply(text, 'replace')}
+        />
+      ) : view === 'sessions' ? (
+        <SessionsPanel
+          contextIds={sessionContext.map((session) => session.id)}
+          onToggleContext={toggleSessionContext}
+          onOpenChat={(session) => {
+            setChatSession(session);
+            setView('chat');
+          }}
         />
       ) : (
         <div className="scrollbar-thin min-h-0 flex-1 space-y-2.5 overflow-y-auto p-3">
@@ -257,6 +309,11 @@ export function ComposeModal({
             </div>
           </div>
 
+          <ProfilePicker
+            selectedIds={profileContext.map((profile) => profile.id)}
+            onToggle={toggleProfileContext}
+          />
+
           <div className="flex flex-wrap gap-1">
             {settings.tones.map((item) => (
               <button
@@ -299,7 +356,7 @@ export function ComposeModal({
             </button>
           )}
 
-          {context.length > 0 && (
+          {(context.length > 0 || sessionContext.length > 0 || profileContext.length > 0) && (
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-ink-muted">Context:</span>
               {context.map((entry) => (
@@ -316,6 +373,36 @@ export function ComposeModal({
                   <span className="truncate">
                     {(entry.applied || entry.original).slice(0, 40)}
                   </span>
+                  <CloseIcon className="size-3 shrink-0" />
+                </button>
+              ))}
+              {sessionContext.map((session) => (
+                <button
+                  key={session.id}
+                  type="button"
+                  onClick={() => toggleSessionContext(session)}
+                  title="Remove from context"
+                  className={cn(
+                    'inline-flex max-w-40 items-center gap-1 rounded-full bg-inset px-2 py-0.5 text-xs text-ink ring-1 ring-line',
+                    FOCUS_RING,
+                  )}
+                >
+                  <span className="truncate">{session.title.slice(0, 40)}</span>
+                  <CloseIcon className="size-3 shrink-0" />
+                </button>
+              ))}
+              {profileContext.map((profile) => (
+                <button
+                  key={profile.id}
+                  type="button"
+                  onClick={() => toggleProfileContext(profile)}
+                  title="Remove from context"
+                  className={cn(
+                    'inline-flex max-w-40 items-center gap-1 rounded-full bg-inset px-2 py-0.5 text-xs text-ink ring-1 ring-line',
+                    FOCUS_RING,
+                  )}
+                >
+                  <span className="truncate">{profile.title.slice(0, 40)}</span>
                   <CloseIcon className="size-3 shrink-0" />
                 </button>
               ))}

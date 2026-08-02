@@ -13,6 +13,31 @@ export interface Tone {
 
 export type ThemePreference = 'system' | 'light' | 'dark';
 
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  text: string;
+  createdAt: number;
+}
+
+export interface ChatSession {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  title: string;
+  summary: string;
+  messages: ChatMessage[];
+  pinned?: boolean;
+}
+
+export interface ContextProfile {
+  id: string;
+  createdAt: number;
+  updatedAt: number;
+  title: string;
+  content: string;
+  pinned?: boolean;
+}
+
 export interface Settings {
   provider: ProviderId;
   providers: Record<ProviderId, ProviderConfig>;
@@ -28,6 +53,8 @@ export interface Settings {
   saveHistory: boolean;
   historyLimit: number;
   speechLang: string;
+  saveSessions: boolean;
+  sessionsLimit: number;
 }
 
 export interface Variant {
@@ -41,6 +68,10 @@ export interface GenerateRequest {
   customInstruction?: string;
   /** Past entries the user picked as reference material for this rewrite. */
   contextEntryIds?: string[];
+  /** Past chat sessions the user picked as reference material for this rewrite. */
+  contextSessionIds?: string[];
+  /** Saved context profiles the user picked as reference material for this rewrite. */
+  contextProfileIds?: string[];
   fieldDescription?: string;
   pageTitle?: string;
   url?: string;
@@ -52,6 +83,17 @@ export interface GenerateResult {
   model: string;
   /** Set when the request succeeded and history recording is enabled. */
   historyId?: string;
+}
+
+export interface ChatRequest {
+  sessionId?: string;
+  message: string;
+}
+
+export interface ChatResult {
+  sessionId: string;
+  reply: string;
+  summary: string;
 }
 
 export interface HistoryEntry {

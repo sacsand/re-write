@@ -6,10 +6,12 @@ export interface ProviderCall {
   model: string;
   system: string;
   user: string;
+  /** When false, request plain text instead of JSON. Defaults to true. */
+  json?: boolean;
   signal?: AbortSignal;
 }
 
-/** Returns the raw assistant text, which callers parse as JSON. */
+/** Returns the raw assistant text, which callers parse as JSON unless json is false. */
 export type ProviderAdapter = (call: ProviderCall) => Promise<string>;
 
 export class ProviderError extends Error {

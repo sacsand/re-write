@@ -80,6 +80,8 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   saveHistory: true,
   historyLimit: 200,
+  saveSessions: true,
+  sessionsLimit: 100,
   speechLang: 'en-US',
 };
 
@@ -103,6 +105,8 @@ function normalize(stored: unknown): Settings {
     defaultToneId,
     variantCount: Math.min(5, Math.max(1, raw.variantCount ?? 3)),
     historyLimit: Math.min(2000, Math.max(10, raw.historyLimit ?? 200)),
+    saveSessions: raw.saveSessions ?? true,
+    sessionsLimit: Math.min(1000, Math.max(10, raw.sessionsLimit ?? 100)),
     disabledSites: raw.disabledSites ?? [],
   };
 }

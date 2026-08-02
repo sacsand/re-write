@@ -8,9 +8,14 @@ export function useSettings() {
 
   useEffect(() => {
     let active = true;
-    void getSettings().then((value) => {
-      if (active) setSettings(value);
-    });
+    void getSettings()
+      .then((value) => {
+        if (active) setSettings(value);
+      })
+      .catch(() => {
+        // The extension context can be invalidated mid-load (reload/update);
+        // the UI is about to be unmounted anyway, so there is nothing to show.
+      });
     const unsubscribe = onSettingsChanged((value) => {
       if (active) setSettings(value);
     });

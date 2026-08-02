@@ -1,5 +1,9 @@
 import { browser } from 'wxt/browser';
 import type {
+  ChatRequest,
+  ChatResult,
+  ChatSession,
+  ContextProfile,
   GenerateRequest,
   GenerateResult,
   HistoryEntry,
@@ -17,6 +21,18 @@ export type BackgroundRequest =
   | { type: 'history:pin'; id: string; pinned: boolean }
   | { type: 'history:delete'; id: string }
   | { type: 'history:clear' }
+  | { type: 'sessions:list'; query?: string; limit?: number }
+  | { type: 'sessions:get'; ids: string[] }
+  | { type: 'sessions:chat'; payload: ChatRequest }
+  | { type: 'sessions:pin'; id: string; pinned: boolean }
+  | { type: 'sessions:delete'; id: string }
+  | { type: 'sessions:clear' }
+  | { type: 'context-profiles:list' }
+  | { type: 'context-profiles:get'; ids: string[] }
+  | { type: 'context-profiles:add'; profile: Omit<ContextProfile, 'id' | 'createdAt' | 'updatedAt'> }
+  | { type: 'context-profiles:update'; id: string; patch: Partial<ContextProfile> }
+  | { type: 'context-profiles:delete'; id: string }
+  | { type: 'context-profiles:clear' }
   | { type: 'options:open' };
 
 export interface BackgroundResultMap {
@@ -30,6 +46,18 @@ export interface BackgroundResultMap {
   'history:pin': void;
   'history:delete': void;
   'history:clear': void;
+  'sessions:list': ChatSession[];
+  'sessions:get': ChatSession[];
+  'sessions:chat': ChatResult;
+  'sessions:pin': void;
+  'sessions:delete': void;
+  'sessions:clear': void;
+  'context-profiles:list': ContextProfile[];
+  'context-profiles:get': ContextProfile[];
+  'context-profiles:add': ContextProfile;
+  'context-profiles:update': void;
+  'context-profiles:delete': void;
+  'context-profiles:clear': void;
   'options:open': void;
 }
 

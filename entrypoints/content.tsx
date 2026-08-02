@@ -23,6 +23,21 @@ export default defineContentScript({
       return;
     }
 
+    // After the extension reloads or updates, Chrome invalidates this script's
+    // context but keeps the old script alive on the page. Any pending extension
+    // API call then rejects with "Extension context invalidated". Swallow exactly
+    // that error — the UI is already being unmounted via ctx.onInvalidated, and a
+    // page reload brings in a fresh script. Everything else still surfaces.
+    const onUnhandledRejection = (event: PromiseRejectionEvent) => {
+      const message =
+        event.reason instanceof Error ? event.reason.message : String(event.reason);
+      if (message.includes('Extension context invalidated')) event.preventDefault();
+    };
+    window.addEventListener('unhandledrejection', onUnhandledRejection);
+    ctx.onInvalidated(() =>
+      window.removeEventListener('unhandledrejection', onUnhandledRejection),
+    );
+
     const ui = await createShadowRootUi(ctx, {
       name: UI_HOST_TAG,
       position: 'inline',

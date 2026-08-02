@@ -24,7 +24,7 @@ export function createOpenAiCompatibleAdapter({
   extraBody,
   maxTokens,
 }: OpenAiCompatibleOptions): ProviderAdapter {
-  return async ({ apiKey, model, system, user, signal }) => {
+  return async ({ apiKey, model, system, user, json = true, signal }) => {
     const body = await postJson(provider, url, {
       method: 'POST',
       headers: {
@@ -35,7 +35,7 @@ export function createOpenAiCompatibleAdapter({
       body: JSON.stringify({
         model,
         temperature: 0.8,
-        response_format: { type: 'json_object' },
+        ...(json ? { response_format: { type: 'json_object' } } : {}),
         ...(maxTokens ? { max_tokens: maxTokens } : {}),
         ...extraBody,
         messages: [

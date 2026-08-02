@@ -1,10 +1,12 @@
-import type { GenerateRequest, HistoryEntry, Tone } from '../types';
+import type { ChatSession, ContextProfile, GenerateRequest, HistoryEntry, Tone } from '../types';
 
 export interface PromptInput {
   request: GenerateRequest;
   tone: Tone | undefined;
   variantCount: number;
   contextEntries: HistoryEntry[];
+  contextSessions: ChatSession[];
+  contextProfiles: ContextProfile[];
 }
 
 export const SYSTEM_PROMPT = `You are a writing assistant embedded in the user's browser. The user is composing a message in a real input field on a web page: a chat box, a comment, a reply, an email, or a form.
@@ -30,6 +32,8 @@ export function buildUserPrompt({
   tone,
   variantCount,
   contextEntries,
+  contextSessions,
+  contextProfiles,
 }: PromptInput): string {
   const sections: string[] = [];
 
@@ -59,6 +63,32 @@ export function buildUserPrompt({
       .join('\n\n');
     sections.push(
       `Reference material from the user's earlier messages. Use it for facts, names and voice. Do not copy it verbatim and do not reply to it:\n${refs}`,
+    );
+  }
+
+  if (contextSessions.length) {
+    const refs = contextSessions
+      .map((session, index) => {
+        const body = session.summary?.trim()
+          ? session.summary
+          : truncate(
+              session.messages.map((m) => `${m.role === 'user' ? 'User' : 'Assistant'}: ${m.text}`).join('\n'),
+              1200,
+            );
+        return `[${index + 1}] ${session.title || 'Untitled session'}\n${body}`;
+      })
+      .join('\n\n');
+    sections.push(
+      `Reference material from the user's chat sessions. Use the facts and topics mentioned. Do not copy it verbatim and do not reply to it:\n${refs}`,
+    );
+  }
+
+  if (contextProfiles.length) {
+    const refs = contextProfiles
+      .map((profile, index) => `[${index + 1}] ${profile.title || 'Untitled profile'}\n${truncate(profile.content, 2000)}`)
+      .join('\n\n');
+    sections.push(
+      `Reference material the user saved as context profiles. Use the facts, names, and style described. Do not copy it verbatim and do not reply to it:\n${refs}`,
     );
   }
 

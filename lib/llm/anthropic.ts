@@ -9,8 +9,17 @@ export const anthropicAdapter: ProviderAdapter = async ({
   model,
   system,
   user,
+  json = true,
   signal,
 }) => {
+  const messages: { role: 'user' | 'assistant'; content: string }[] = [
+    { role: 'user', content: user },
+  ];
+  if (json) {
+    // Prefilling the opening brace keeps Claude from wrapping the JSON in prose.
+    messages.push({ role: 'assistant', content: '{' });
+  }
+
   const body = await postJson('anthropic', 'https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -26,11 +35,7 @@ export const anthropicAdapter: ProviderAdapter = async ({
       max_tokens: 2048,
       temperature: 0.8,
       system,
-      messages: [
-        { role: 'user', content: user },
-        // Prefilling the opening brace keeps Claude from wrapping the JSON in prose.
-        { role: 'assistant', content: '{' },
-      ],
+      messages,
     }),
   });
 
@@ -41,5 +46,5 @@ export const anthropicAdapter: ProviderAdapter = async ({
   if (!text) {
     throw new ProviderError('Claude returned an empty response.');
   }
-  return `{${text}`;
+  return json ? `{${text}` : text;
 };

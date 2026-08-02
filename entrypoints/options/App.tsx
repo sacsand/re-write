@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Button,
   Card,
@@ -32,7 +32,7 @@ import {
   joinTranscript,
 } from '@/lib/speech-recognition';
 import { SPEECH_LANGUAGES } from '@/lib/languages';
-import type { ProviderId, ThemePreference, Tone } from '@/lib/types';
+import type { ContextProfile, ProviderId, ThemePreference, Tone } from '@/lib/types';
 import { cn, useResolvedTheme } from '@/lib/ui';
 import { useSettings } from '@/lib/use-settings';
 
@@ -73,10 +73,12 @@ export default function App() {
         <VoiceCard settings={settings} update={update} />
         <BehaviorCard settings={settings} update={update} />
         <HistoryCard settings={settings} update={update} />
+        <SessionsCard settings={settings} update={update} />
+        <ContextProfilesCard />
 
         <footer className="pb-6 text-center text-xs text-ink-faint">
-          Your API key and history stay on this computer. Nothing is sent anywhere except
-          directly to the AI provider you choose.
+          Your API key, history and chat sessions stay on this computer. Nothing is sent
+          anywhere except directly to the AI provider you choose.
         </footer>
       </div>
     </div>
@@ -572,6 +574,156 @@ function HistoryCard({ settings, update }: SectionProps) {
         </Button>
         {status && <p className="text-xs text-ink-muted">{status}</p>}
       </div>
+    </Card>
+  );
+}
+
+
+function SessionsCard({ settings, update }: SectionProps) {
+  const [status, setStatus] = useState<string | null>(null);
+
+  const clear = async () => {
+    if (!confirm('Delete all saved chat sessions? This cannot be undone.')) return;
+    await sendToBackground({ type: 'sessions:clear' });
+    setStatus('Sessions cleared.');
+  };
+
+  return (
+    <Card
+      title="Chat sessions"
+      description="Quick chats inside the extension become context you can attach to any rewrite."
+    >
+      <Toggle
+        checked={settings.saveSessions}
+        onChange={(value) => update({ saveSessions: value })}
+        label="Save chat sessions"
+      />
+
+      <Field label="Keep at most">
+        <Select
+          value={String(settings.sessionsLimit)}
+          onChange={(event) => update({ sessionsLimit: Number(event.target.value) })}
+        >
+          {[25, 50, 100, 200, 500].map((limit) => (
+            <option key={limit} value={limit}>
+              {limit} sessions
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <Button variant="danger" onClick={clear}>
+          <TrashIcon className="size-4" />
+          Clear sessions
+        </Button>
+        {status && <p className="text-xs text-ink-muted">{status}</p>}
+      </div>
+    </Card>
+  );
+}
+
+
+function ContextProfilesCard() {
+  const [profiles, setProfiles] = useState<ContextProfile[]>([]);
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [content, setContent] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      setError(null);
+      setProfiles(await sendToBackground({ type: 'context-profiles:list' }));
+    } catch (cause) {
+      setError(toErrorMessage(cause));
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const add = async () => {
+    const trimmedTitle = title.trim();
+    const trimmedContent = content.trim();
+    if (!trimmedTitle || !trimmedContent) {
+      setError('Give the profile a title and some content.');
+      return;
+    }
+    setError(null);
+    await sendToBackground({
+      type: 'context-profiles:add',
+      profile: { title: trimmedTitle, content: trimmedContent },
+    });
+    setTitle('');
+    setContent('');
+    setStatus('Profile saved.');
+    await load();
+  };
+
+  const remove = async (id: string) => {
+    await sendToBackground({ type: 'context-profiles:delete', id });
+    await load();
+  };
+
+  return (
+    <Card
+      title="Context profiles"
+      description="Save reference text you can attach to any rewrite. Each profile appears as a box you can toggle on in the compose window."
+    >
+      {error && <ErrorNote onDismiss={() => setError(null)}>{error}</ErrorNote>}
+
+      <div className="space-y-3">
+        <Field label="New profile title">
+          <TextInput
+            value={title}
+            placeholder="e.g. Product launch details"
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        </Field>
+        <Field label="Profile content">
+          <TextArea
+            rows={4}
+            value={content}
+            placeholder="Paste facts, style notes, previous emails, or anything the AI should know."
+            onChange={(event) => setContent(event.target.value)}
+          />
+        </Field>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" onClick={add}>
+            <PlusIcon className="size-4" />
+            Add profile
+          </Button>
+          {status && <p className="text-xs text-ink-muted">{status}</p>}
+        </div>
+      </div>
+
+      {profiles.length > 0 && (
+        <ul className="mt-4 space-y-2">
+          {profiles.map((profile) => (
+            <li
+              key={profile.id}
+              className="rounded-xl bg-inset p-3 ring-1 ring-line"
+            >
+              <div className="flex items-center gap-2">
+                <span className="flex-1 truncate font-medium text-ink">
+                  {profile.title || 'Untitled'}
+                </span>
+                <IconButton
+                  label={`Delete ${profile.title}`}
+                  onClick={() => void remove(profile.id)}
+                >
+                  <TrashIcon className="size-4" />
+                </IconButton>
+              </div>
+              <p className="mt-1 line-clamp-3 whitespace-pre-line text-xs text-ink-muted">
+                {profile.content}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
     </Card>
   );
 }
