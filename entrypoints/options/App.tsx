@@ -15,6 +15,7 @@ import {
   CheckIcon,
   LinkIcon,
   MicIcon,
+  PencilIcon,
   PlusIcon,
   SparkleIcon,
   StopIcon,
@@ -630,6 +631,9 @@ function ContextProfilesCard() {
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftTitle, setDraftTitle] = useState('');
+  const [draftContent, setDraftContent] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -664,7 +668,35 @@ function ContextProfilesCard() {
 
   const remove = async (id: string) => {
     await sendToBackground({ type: 'context-profiles:delete', id });
+    if (editingId === id) setEditingId(null);
     await load();
+  };
+
+  const startEdit = (profile: ContextProfile) => {
+    setError(null);
+    setEditingId(profile.id);
+    setDraftTitle(profile.title);
+    setDraftContent(profile.content);
+  };
+
+  const cancelEdit = () => setEditingId(null);
+
+  const saveEdit = async (id: string) => {
+    const trimmedTitle = draftTitle.trim();
+    const trimmedContent = draftContent.trim();
+    if (!trimmedTitle || !trimmedContent) {
+      setError('Give the profile a title and some content.');
+      return;
+    }
+    setError(null);
+    const patch = { title: trimmedTitle, content: trimmedContent };
+    try {
+      await sendToBackground({ type: 'context-profiles:update', id, patch });
+      setProfiles((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)));
+      setEditingId(null);
+    } catch (cause) {
+      setError(toErrorMessage(cause));
+    }
   };
 
   return (
@@ -701,27 +733,61 @@ function ContextProfilesCard() {
 
       {profiles.length > 0 && (
         <ul className="mt-4 space-y-2">
-          {profiles.map((profile) => (
-            <li
-              key={profile.id}
-              className="rounded-xl bg-inset p-3 ring-1 ring-line"
-            >
-              <div className="flex items-center gap-2">
-                <span className="flex-1 truncate font-medium text-ink">
-                  {profile.title || 'Untitled'}
-                </span>
-                <IconButton
-                  label={`Delete ${profile.title}`}
-                  onClick={() => void remove(profile.id)}
-                >
-                  <TrashIcon className="size-4" />
-                </IconButton>
-              </div>
-              <p className="mt-1 line-clamp-3 whitespace-pre-line text-xs text-ink-muted">
-                {profile.content}
-              </p>
-            </li>
-          ))}
+          {profiles.map((profile) =>
+            editingId === profile.id ? (
+              <li
+                key={profile.id}
+                className="rounded-xl bg-inset p-3 ring-1 ring-line"
+              >
+                <TextInput
+                  className="h-8 font-medium"
+                  value={draftTitle}
+                  onChange={(event) => setDraftTitle(event.target.value)}
+                />
+                <TextArea
+                  className="mt-2 text-xs"
+                  rows={4}
+                  value={draftContent}
+                  onChange={(event) => setDraftContent(event.target.value)}
+                />
+                <div className="mt-2 flex items-center justify-end gap-2">
+                  <Button size="sm" onClick={cancelEdit}>
+                    Cancel
+                  </Button>
+                  <Button size="sm" variant="primary" onClick={() => void saveEdit(profile.id)}>
+                    <CheckIcon className="size-4" />
+                    Save
+                  </Button>
+                </div>
+              </li>
+            ) : (
+              <li
+                key={profile.id}
+                className="rounded-xl bg-inset p-3 ring-1 ring-line"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="flex-1 truncate font-medium text-ink">
+                    {profile.title || 'Untitled'}
+                  </span>
+                  <IconButton
+                    label={`Edit ${profile.title}`}
+                    onClick={() => startEdit(profile)}
+                  >
+                    <PencilIcon className="size-4" />
+                  </IconButton>
+                  <IconButton
+                    label={`Delete ${profile.title}`}
+                    onClick={() => void remove(profile.id)}
+                  >
+                    <TrashIcon className="size-4" />
+                  </IconButton>
+                </div>
+                <p className="mt-1 line-clamp-3 whitespace-pre-line text-xs text-ink-muted">
+                  {profile.content}
+                </p>
+              </li>
+            ),
+          )}
         </ul>
       )}
     </Card>

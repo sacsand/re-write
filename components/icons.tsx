@@ -88,6 +88,15 @@ export function RefreshIcon(props: IconProps) {
   );
 }
 
+export function PencilIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M14.5 4.5 19.5 9.5 8.3 20.7 3.3 21l.3-5z" />
+      <path d="M12.5 6.5 17.5 11.5" />
+    </Icon>
+  );
+}
+
 export function TrashIcon(props: IconProps) {
   return (
     <Icon {...props}>
