@@ -33,6 +33,19 @@ function isInsideOwnUi(event: Event): boolean {
   );
 }
 
+/** `event.target` is retargeted to the shadow host when focus lands inside a page's
+ * own shadow DOM (e.g. LinkedIn's messaging overlay). composedPath()[0] is the real node. */
+function focusedNode(event: FocusEvent): EventTarget | null {
+  return event.composedPath?.()[0] ?? event.target;
+}
+
+/** `document.activeElement` stops at a shadow host too, so walk down to the real focus. */
+function deepActiveElement(): Element | null {
+  let el = document.activeElement;
+  while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+  return el;
+}
+
 export function ContentApp() {
   const { settings } = useSettings();
   const [target, setTarget] = useState<EditableTarget | null>(null);
@@ -87,7 +100,7 @@ export function ContentApp() {
         clearTimeout(clearTimer);
         return;
       }
-      adopt(resolveEditable(event.target));
+      adopt(resolveEditable(focusedNode(event)));
     };
 
     const onFocusOut = () => {
@@ -98,7 +111,7 @@ export function ContentApp() {
 
     document.addEventListener('focusin', onFocusIn, true);
     document.addEventListener('focusout', onFocusOut, true);
-    adopt(resolveEditable(document.activeElement));
+    adopt(resolveEditable(deepActiveElement()));
 
     return () => {
       clearTimeout(clearTimer);
